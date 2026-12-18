@@ -36,6 +36,7 @@ export type EngineDiagnostics = {
 
 export type EngineFrameOutput = {
   features: HandFeatures | null
+  qualityStatus: HandQualityStatus | null
   raw: RawRecognitionResult
   stabilized: StabilizedResult
   diagnostics: EngineDiagnostics
@@ -63,6 +64,7 @@ export class MudraEngine {
       const refMatch = matchAgainstReferences(null)
       return {
         features: null,
+        qualityStatus: null,
         raw: detailedRules.result,
         stabilized,
         diagnostics: {
@@ -109,6 +111,7 @@ export class MudraEngine {
 
     return {
       features,
+      qualityStatus: features?.metrics.qualityStatus ?? null,
       raw: detailedRules.result,
       stabilized,
       diagnostics: {
