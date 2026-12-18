@@ -99,7 +99,12 @@ export function MudraExperience() {
         return
       }
 
-      const out = engineRef.current?.processFrame(landmarks, handedness ?? null)
+      const videoEl = camera.videoRef.current
+      const aspectRatio =
+        videoEl && videoEl.videoWidth > 0 && videoEl.videoHeight > 0
+          ? videoEl.videoWidth / videoEl.videoHeight
+          : 1
+      const out = engineRef.current?.processFrame(landmarks, handedness ?? null, aspectRatio)
       if (!out) return
       latestOutputRef.current = out
 
