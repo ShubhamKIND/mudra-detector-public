@@ -218,7 +218,10 @@ export function computeHandMetrics(lm: Point3D[], palmScale: number = 0.1): Hand
  * Extracts scale-invariant, rotation-resilient geometric features from 21 MediaPipe hand landmarks.
  * Returns null if landmarks are missing, invalid, or degenerated.
  */
-export function extractHandFeatures(rawLandmarks: NormalizedLandmark[] | null | undefined): HandFeatures | null {
+export function extractHandFeatures(
+  rawLandmarks: NormalizedLandmark[] | null | undefined,
+  aspectRatio: number = 1,
+): HandFeatures | null {
   if (!rawLandmarks || rawLandmarks.length !== 21) {
     return null
   }
@@ -238,9 +241,14 @@ export function extractHandFeatures(rawLandmarks: NormalizedLandmark[] | null | 
     }
   }
 
+  const safeAspect =
+    typeof aspectRatio === 'number' && Number.isFinite(aspectRatio) && aspectRatio > 0
+      ? aspectRatio
+      : 1
+
   const lm: Point3D[] = rawLandmarks.map((p) => ({
     x: p.x,
-    y: p.y,
+    y: p.y / safeAspect,
     z: p.z ?? 0,
   }))
 
@@ -430,7 +438,13 @@ export function extractHandFeatures(rawLandmarks: NormalizedLandmark[] | null | 
   const fingerSpread = Number(((dIndexMiddle + dMiddleRing + dRingPinky) / 3).toFixed(3))
 
   // ─── 4. Hand Bounding Box & Tracking Quality Metrics ──────────────────────
-  const metrics = computeHandMetrics(lm, palmScale)
+  // Use raw unscaled landmarks so edge [0..1] and size checks reflect camera frame bounds
+  const rawPts: Point3D[] = rawLandmarks.map((p) => ({
+    x: p.x,
+    y: p.y,
+    z: p.z ?? 0,
+  }))
+  const metrics = computeHandMetrics(rawPts, palmScale)
 
   return {
     palmScale: Number(palmScale.toFixed(4)),

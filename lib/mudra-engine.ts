@@ -55,6 +55,7 @@ export class MudraEngine {
   public processFrame(
     rawLandmarks: NormalizedLandmark[] | null | undefined,
     handedness: HandednessInfo | null = null,
+    aspectRatio: number = 1,
   ): EngineFrameOutput {
     if (!rawLandmarks || rawLandmarks.length !== 21) {
       const detailedRules = evaluateMudraRulesDetailed(null)
@@ -75,7 +76,7 @@ export class MudraEngine {
       }
     }
 
-    const features = extractHandFeatures(rawLandmarks)
+    const features = extractHandFeatures(rawLandmarks, aspectRatio)
     const detailedRules = evaluateMudraRulesDetailed(features)
     const stabilized = this.stabilizer.update(detailedRules.result)
     const refMatch = matchAgainstReferences(rawLandmarks)
