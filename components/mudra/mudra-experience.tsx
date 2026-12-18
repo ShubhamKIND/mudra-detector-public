@@ -10,6 +10,7 @@ import { MudraEngine, type EngineFrameOutput } from '@/lib/mudra-engine'
 import { evaluateMudraRulesDetailed } from '@/lib/mudra-rules'
 import type { StabilizedResult } from '@/lib/stabilizer'
 import { matchAgainstReferences } from '@/lib/mudra-reference-matcher'
+import { getDistanceHint, type DistanceHint } from '@/lib/distance-hint'
 import { computeWristBadgePosition, BadgePositionSmoother } from '@/lib/camera-transform'
 import { CameraStage } from './camera-stage'
 import { Header } from './header'
@@ -39,6 +40,7 @@ export function MudraExperience() {
   // Ref storing latest frame engine output (high-frequency, avoids React render loops)
   const latestOutputRef = useRef<EngineFrameOutput>({
     features: null,
+    qualityStatus: null,
     raw: { status: 'no_hand', reason: 'Initial idle' },
     stabilized: { status: 'no_hand', isNewRecognition: false },
     diagnostics: {
@@ -62,6 +64,13 @@ export function MudraExperience() {
 
   const lastMudraRef = useRef<MudraId | undefined>(undefined)
   const lastStatusRef = useRef<'recognized' | 'uncertain' | 'no_hand'>('no_hand')
+
+  // Distance hint state & frame-level timestamp refs (updates React state only on hint change)
+  const [distanceHint, setDistanceHint] = useState<DistanceHint | null>(null)
+  const handAppearedAtRef = useRef<number | null>(null)
+  const lastRecognizedAtRef = useRef<number | null>(null)
+  const hintShownAtRef = useRef<number | null>(null)
+  const lastDistanceHintRef = useRef<DistanceHint | null>(null)
 
   // ─── Simulated design-preview state ──────────────────────────────────────
   // Used for manual stepping and inspection in development mode.
@@ -88,6 +97,12 @@ export function MudraExperience() {
         if (floatingBadgeRef.current) {
           floatingBadgeRef.current.style.opacity = '0'
           floatingBadgeRef.current.style.pointerEvents = 'none'
+        }
+        handAppearedAtRef.current = null
+        hintShownAtRef.current = null
+        if (lastDistanceHintRef.current !== null) {
+          lastDistanceHintRef.current = null
+          setDistanceHint(null)
         }
         const out = engineRef.current?.processFrame(null, null)
         if (out) latestOutputRef.current = out
@@ -136,6 +151,34 @@ export function MudraExperience() {
       const newStatus = out.stabilized.status
       const newMudra = out.stabilized.mudra
 
+      // Update distance hint using ref timestamps (only set React state on change)
+      const now = performance.now()
+      if (handAppearedAtRef.current === null) {
+        handAppearedAtRef.current = now
+      }
+      const isRecognizedNow = newStatus === 'recognized'
+      if (isRecognizedNow) {
+        lastRecognizedAtRef.current = now
+      }
+      const msSinceHandAppeared = now - handAppearedAtRef.current
+      const msSinceLastRecognized =
+        lastRecognizedAtRef.current !== null ? now - lastRecognizedAtRef.current : msSinceHandAppeared
+      const msSinceHintShown = hintShownAtRef.current !== null ? now - hintShownAtRef.current : null
+      const nextHint = getDistanceHint({
+        qualityStatus: out.qualityStatus,
+        hasHand: true,
+        recognized: isRecognizedNow,
+        msSinceHandAppeared,
+        msSinceLastRecognized,
+        currentHint: lastDistanceHintRef.current,
+        msSinceHintShown,
+      })
+      if (nextHint !== lastDistanceHintRef.current) {
+        lastDistanceHintRef.current = nextHint
+        hintShownAtRef.current = nextHint !== null ? now : null
+        setDistanceHint(nextHint)
+      }
+
       if (newStatus !== lastStatusRef.current || newMudra !== lastMudraRef.current) {
         lastStatusRef.current = newStatus
         lastMudraRef.current = newMudra
@@ -161,8 +204,16 @@ export function MudraExperience() {
         floatingBadgeRef.current.style.pointerEvents = 'none'
       }
       engineRef.current?.reset()
+      handAppearedAtRef.current = null
+      lastRecognizedAtRef.current = null
+      hintShownAtRef.current = null
+      if (lastDistanceHintRef.current !== null) {
+        lastDistanceHintRef.current = null
+        setDistanceHint(null)
+      }
       latestOutputRef.current = {
         features: null,
+        qualityStatus: null,
         raw: { status: 'no_hand', reason: 'Camera inactive' },
         stabilized: { status: 'no_hand', isNewRecognition: false },
         diagnostics: {
@@ -267,7 +318,12 @@ export function MudraExperience() {
 
       <div className="relative z-10 flex flex-1 flex-col gap-5 px-5 pb-5 sm:px-10 sm:pb-10 lg:flex-row lg:items-end lg:justify-between">
         <div className="order-2 lg:order-1">
-          <MudraCard detection={detection} mudra={mudra} cameraState={camera.state} />
+          <MudraCard
+            detection={detection}
+            mudra={mudra}
+            cameraState={camera.state}
+            distanceHint={distanceHint}
+          />
         </div>
 
         <div className="order-1 flex flex-1 items-center justify-center lg:order-2 lg:h-full lg:justify-end lg:pr-[8%]">

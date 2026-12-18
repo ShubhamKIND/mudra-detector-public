@@ -1,6 +1,7 @@
 import { poseToLandmarks, type Mudra } from '@/lib/mudras'
 import type { Detection } from '@/lib/detection'
 import type { CameraState } from '@/hooks/use-camera'
+import type { DistanceHint } from '@/lib/distance-hint'
 import { cn } from '@/lib/utils'
 import { HandSkeleton } from './hand-skeleton'
 
@@ -8,6 +9,7 @@ type MudraCardProps = {
   detection: Detection
   mudra: Mudra
   cameraState?: CameraState
+  distanceHint?: DistanceHint | null
 }
 
 /**
@@ -17,7 +19,7 @@ type MudraCardProps = {
  * context-aware prompt before recognition, and full mudra information
  * once a pose is actively recognized.
  */
-export function MudraCard({ detection, mudra, cameraState = 'idle' }: MudraCardProps) {
+export function MudraCard({ detection, mudra, cameraState = 'idle', distanceHint = null }: MudraCardProps) {
   const { status } = detection
   const isCameraActive = cameraState === 'active'
   const recognised = isCameraActive && status === 'recognised'
@@ -43,7 +45,12 @@ export function MudraCard({ detection, mudra, cameraState = 'idle' }: MudraCardP
     waitingMessage = detection.trackingError || 'Hand tracking model could not be initialized.'
   } else if (detection.trackingStatus === 'hand_detected' || status === 'analysing') {
     waitingTitle = 'Hand detected'
-    waitingMessage = 'Tracking 21 landmarks in real time.'
+    waitingMessage =
+      distanceHint === 'too_close'
+        ? 'Move your hand a little farther from the camera'
+        : distanceHint === 'too_far'
+          ? 'Move your hand a little closer to the camera'
+          : 'Tracking 21 landmarks in real time.'
   }
 
   return (
